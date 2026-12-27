@@ -108,3 +108,46 @@ footer{margin:30px 0;border-top:1px solid var(--edge);padding:20px 0;font:12px v
 #prediction #sampleNote{font-size:13px;margin:8px 0 0}
 #sample{border-color:#759853;color:var(--lime);font-size:14px}
 #last{margin:18px 0 0;color:var(--lime);font-size:14px}
+
+/* PROCESS 004 · the two voices */
+.modes{display:flex;gap:6px;padding-top:22px}
+.modes button{border:none;font-weight:500;color:var(--dim);padding:8px 14px}
+.modes button[aria-pressed=true]{background:#22341f;color:var(--lime)}
+#mirror{--warm:#f7b889}
+#mirror .title{margin:30px 0 26px}
+.duet{display:grid;grid-template-columns:1fr 1.09fr;gap:18px}
+.brief{background:linear-gradient(150deg,#251f1b,var(--panel) 56%)}
+.brief small,#lap{color:var(--warm)}
+#lap,#verdict{font:12px var(--mono);text-transform:uppercase;letter-spacing:1px}
+#order{margin-top:26px;max-width:24em}
+#need{width:100%;font:inherit;color:var(--ink);background:var(--bg);padding:9px 12px;border:1px solid #444d50;border-radius:9px}
+#inputs{min-width:0;margin-top:0}
+#inputs:disabled{opacity:.78}
+#inputs label.rush{display:flex;gap:9px;align-items:center;margin:14px 0}
+#rush{accent-color:var(--warm);width:17px;height:17px;margin:0}
+#sourceNotes{font-size:15px;line-height:1.55}
+#work{color:#291b11;background:var(--warm);width:100%;justify-content:center}
+#work:hover{background:#ffcca9}
+#problem{color:#ffb3a0}
+#report:empty{margin:8px 0}
+#report{color:var(--warm);margin-bottom:0}
+.interior{display:flex;flex-direction:column;align-items:start;background:radial-gradient(ellipse at 95% 0,#273a2a,transparent 68%),#111a17;border-color:#394a37}
+.interior .row,#arc{width:100%}
+#arc{display:flex;gap:5px;margin:34px 0 32px}
+#arc span{flex:1;text-align:center;font:20px var(--mono);color:#8c9d8e;border-bottom:2px solid #394639;padding-bottom:10px}
+#arc .done{color:var(--lime);border-color:var(--lime)}
+#arc .done:nth-child(-n+2){color:var(--warm);border-color:var(--warm)}
+#voice h2{font:400 clamp(25px,2.6vw,35px)/1.17 Georgia,serif;letter-spacing:-.6px}
+#voice p{color:#ccd5cc;margin:17px 0;font-size:16px}
+#verdict{color:var(--lime)}
+#decide{margin-top:10px}
+#evidence{max-width:100%;margin-top:21px}
+#evidence p,#entries p{font:14px/1.5 var(--mono);margin:8px 0}
+#evidence:empty{display:none}
+.retention{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--edge);border-radius:15px;padding:18px 26px;margin-top:18px}
+#policy{margin:5px 0 0}
+#saveProcess{flex:none}
+button:disabled{opacity:.5;cursor:default}
+#diary{padding:18px 26px;border-radius:15px;background:var(--panel)}
+#entries summary{color:var(--lime)}
+@media(max-width:820px){.duet{grid-template-columns:1fr}.retention{flex-wrap:wrap}#arc{margin:22px 0}.modes button{padding:8px 10px}.interior .row,.brief .row{flex-wrap:wrap}#mirror .title{margin:20px 0}}

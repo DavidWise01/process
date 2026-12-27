@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101214">
-<title>Process · Framework builder</title>
+<title>Process 004 · From it to I</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="engine.js"></script><script defer src="app.js"></script>
+<script defer src="reflection.js"></script><script defer src="mirror.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -13,6 +14,63 @@
   <a class="git" href="https://github.com/DavidWise01/process">GitHub ↗</a>
 </div></header>
 <main class="wrap">
+  <nav class="modes" aria-label="Workspace">
+    <button id="toMirror" aria-pressed="true">Reflection</button>
+    <button id="toBuilder" aria-pressed="false">Framework builder</button>
+  </nav>
+  <section id="mirror">
+    <div class="title">
+      <div><small>004 &nbsp; / &nbsp; Objectiveability</small><h1>From “it” to “I”</h1></div>
+      <button class="plain" id="fresh">↺ &nbsp; New process</button>
+    </div>
+    <div class="duet">
+      <section class="paper brief">
+        <div class="row"><small>Outside · The assignment</small><span id="lap"></span></div>
+        <h2 id="order"></h2>
+        <form id="brief">
+          <fieldset id="inputs">
+            <label for="need">Evidence requested</label>
+            <select id="need">
+              <option value="both">Action item and question</option>
+              <option value="questions">Question</option>
+              <option value="actions">Action item</option>
+            </select>
+            <label class="rush"><input type="checkbox" id="rush" checked> Hurry · ask for a one-line pass</label>
+            <label for="sourceNotes">Working notes</label>
+            <textarea id="sourceNotes" maxlength="100000" rows="4" required>TODO: Review the handoff.
+The draft went out at noon.
+Two entries still need attention.
+Who will check the final version?</textarea>
+            <div class="chips">
+              <button id="completeExample" type="button">Late question</button>
+              <button id="gapExample" type="button">Missing question</button>
+            </div>
+          </fieldset>
+          <p id="report" aria-live="polite"></p>
+          <button id="work" class="primary">Put it to work →</button>
+        </form>
+        <p id="problem" role="alert" hidden></p>
+      </section>
+      <section class="paper interior">
+        <div class="row"><small>Inside · The process</small><span id="verdict"></span></div>
+        <div id="arc" aria-label="Cycle progress"></div>
+        <div id="voice" aria-live="polite"></div>
+        <button id="decide" class="primary" hidden></button>
+        <div id="evidence"></div>
+      </section>
+    </div>
+    <div class="retention">
+      <div><small>What carries forward</small><p id="policy"></p></div>
+      <button id="saveProcess">↓ Process .mjs</button>
+    </div>
+    <details id="diary" hidden><summary id="recordCount"></summary><div id="entries"></div></details>
+    <details><summary>How this experiment works</summary>
+      <p>“Objectiveability” here means stating a standard, checking the work against it and revising the next decision. The first-person sentences describe programmed checks. They make no claim about consciousness.</p>
+      <p>Hurry asks for the first nonempty line. The process pauses to inspect any unread lines. If that rescues a missing category, it reads every line on future first passes. A missing category takes priority next time. Each assignment must supply its own evidence.</p>
+      <p>Actions start with TODO:, TASK:, ACTION: or an unchecked box. Questions end in a question mark. Numbers refer to nonempty lines. The export preserves the decision rule and completed state. Notes and the on-screen journal stay out of the export.</p>
+    </details>
+  </section>
+  <section id="builder" hidden>
   <div class="title"><div><small>003 &nbsp; / &nbsp; Outcome-based ordering</small>
   <h1>Framework builder</h1></div>
   <button class="plain" id="reset">↺ &nbsp; New process</button></div>
@@ -97,7 +155,8 @@ Which signal returned?
       <details id="history" hidden><summary id="logtitle"></summary><ol id="log"></ol></details>
     </aside>
   </div>
-  <footer><span>Runs locally · No model or server required</span><span>Save a plan to keep your preferences</span></footer>
+  </section>
+  <footer><span>Runs locally · No model or server required</span><span>Export to keep completed state</span></footer>
 </main>
 </body>
 </html>

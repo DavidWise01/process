@@ -1,5 +1,40 @@
 # Process
 
+## 004 · From “it” to “I”
+
+**“Have it find a marked action item and a question. Hurry.”**
+
+Who decides when the work is done? Here the request sets the pace. The process checks its own work and can withhold a claim of completion. We use **objectiveability** to mean stating a testable aim, comparing it with observable evidence and revising the next attempt.
+
+Open `index.html` locally. The new **Reflection** view uses the same action and question extractors as the earlier framework builder. Switch views to access all previous modes.
+
+1. Choose **Put it to work**. With **Hurry** checked, the first pass reads one nonempty line. The report describes the process in the third person.
+2. Choose **Pause and reflect**. The voice changes to first person. The process compares its coverage and evidence with its stated objective. Any unread lines require **REVIEW**, even when the first line contains all requested markers.
+3. Follow the decision. The process checks any remaining lines. **READY** means that it has inspected all lines and found every requested category. **HOLD** identifies missing evidence. It cannot borrow evidence from older cycles.
+4. Choose **Next cycle** and repeat the same assignment. When checking the rest rescued a missing category, the process now reads all lines immediately, even when rushed. Try **Missing question** to see it hold the work open. On the next assignment, it checks any still-requested missing category first.
+
+The **{[(<>)]}** journal captures assignment, first pass, objective, observation, assessment, decision, revision and conclusion. Each completed cycle retains its own report. **New process** clears the local journal and rule. **Process .mjs** exports the current rule, unresolved categories and completed cycle count, excluding the journal and working notes.
+
+This is a deterministic model of reflective behavior. Its first-person statements are generated from measured state. The objective and decision rules are programmed. Markers are syntactic, so a line such as `TODO: Ready?` counts as both categories. The demo cannot judge whether a task has actually been performed or infer subjective experience.
+
+### Reuse the process
+
+Save the module and import it from a browser module or Node.js 20+. Each call to `createProcess()` starts an independent continuation of the exported state.
+
+```js
+import { createProcess } from './reflection.mjs'
+const process = createProcess()
+const input = 'TODO: Review the handoff.\nWho will check the final version?'
+const outside = process.assign(input, 'both', true)
+const inside = process.reflect()
+const outcome = process.finish()
+console.log(outside.report, inside.choice, outcome.status)
+console.log(process.cycle(input).external.read)
+```
+
+Run `node --test engine.test.js reflection.test.js` to test the previous builder and the new state transitions. The independent check covers 340 ordered combinations of one to four lines, three goals and two paces, for **2,040 cases**. It checks the decision, the change in policy and the next pass. The browser checks cover both views at desktop and mobile widths.
+
+
 **003 · Automatic ordering from execution outcomes**
 
 The process can now predict which step will have a result to show first, without asking for a rating. It always executes all requested operations. This changes presentation and execution order. It does not establish that a result is useful to a person, or reduce the amount of work.
