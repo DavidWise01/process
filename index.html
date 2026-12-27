@@ -13,7 +13,7 @@
   <a class="git" href="https://github.com/DavidWise01/process">GitHub ↗</a>
 </div></header>
 <main class="wrap">
-  <div class="title"><div><small>001 &nbsp; / &nbsp; Text analysis</small>
+  <div class="title"><div><small>002 &nbsp; / &nbsp; Learning from feedback</small>
   <h1>Framework builder</h1></div>
   <button class="plain" id="reset">↺ &nbsp; New process</button></div>
   <div class="layout">
@@ -23,17 +23,20 @@
         <h2>What should the process do?</h2>
         <p>Describe a task for your notes. Select any of the supported terms below to add or remove it.</p>
         <label for="goal">Goal</label>
-        <textarea id="goal" rows="2" maxlength="400" required>Find recurring words and open questions.</textarea>
+        <textarea id="goal" rows="2" maxlength="400" required>Find recurring words, open questions and action items.</textarea>
         <div class="chips" id="choices"></div>
         <details><summary>How the compiler reads a goal</summary>
         <p>Keywords select steps. Every highlighted step runs, even if you use a negative phrase. Use the buttons to specify the exact set. “Swarm it” and “zerg it” select all five steps. This local demo runs them sequentially.</p></details>
         <button class="primary">Initiate process <span>→</span></button>
+        <div class="resume"><button type="button" id="load">Load a saved plan</button>
+          <input type="file" id="file" accept=".json,application/json" hidden>
+          <p>Resume with your settings and recent choices.</p></div>
       </form>
       <form id="personal" hidden>
-        <h2>Give it a point of view.</h2>
-        <p>The role adds its priority step first. The name labels the output. You can use the same process on new notes.</p>
-        <label for="name">Process name</label>
-        <input id="name" maxlength="40" value="Jane" required>
+        <h2>How should it prioritize?</h2>
+        <p>Start anonymously and let your ratings set the order, or choose a fixed role. You can give the process a name at any time.</p>
+        <label for="name">Process name · optional</label>
+        <input id="name" maxlength="40" placeholder="Anonymous">
         <fieldset><legend>Role</legend><div id="roles"></div></fieldset>
         <div class="fields">
           <div><label for="limit">Rows per step</label><input type="number" id="limit" min="1" max="20" value="4" required></div>
@@ -55,6 +58,11 @@ Which signal returned?
           <div class="buttons"><button class="plain" type="button" id="edit">← Profile</button>
           <button class="primary" id="rerun">Next cycle ↻</button></div>
         </form>
+        <section id="feedback" hidden aria-live="polite">
+          <h3>Which result helped most?</h3>
+          <p id="prompt"></p>
+          <div id="rate"></div>
+        </section>
         <div id="out" aria-live="polite"></div>
         <details id="source"><summary>Inspect generated JavaScript</summary><pre id="code"></pre></details>
         <div class="downloads"><button id="download">↓ &nbsp; Framework .mjs</button><button id="json">↓ &nbsp; Plan .json</button></div>
@@ -68,6 +76,12 @@ Which signal returned?
         <div class="cycle" id="phases" aria-label="Cycle phases"></div>
         <p id="caption"></p>
       </div>
+      <section class="memory" hidden id="memory">
+        <div class="row"><small>Preference history</small><span id="total"></span></div>
+        <div id="bars"></div>
+        <p id="reason" aria-live="polite"></p>
+        <button class="plain" id="clear" type="button">Clear preferences</button>
+      </section>
       <section class="plan">
         <div class="row"><small id="planTitle">Detected steps</small><span id="count"></span></div>
         <ol id="steps"></ol>
@@ -75,7 +89,7 @@ Which signal returned?
       <details id="history" hidden><summary id="logtitle"></summary><ol id="log"></ol></details>
     </aside>
   </div>
-  <footer><span>Runs locally · No model or server required</span><span>History lasts until reload</span></footer>
+  <footer><span>Runs locally · No model or server required</span><span>Save a plan to keep your preferences</span></footer>
 </main>
 </body>
 </html>

@@ -1,10 +1,75 @@
 'use strict'
-const { initiate, personalize, build, cycle, stepsFor, emit, labels, roles } = ProcessKit
+const { initiate, personalize, build, cycle, stepsFor, preference, restore, emit, labels, roles } = ProcessKit
 const $ = id => document.getElementById(id)
 const symbols = '{[(<>)]}'
 const meanings = ['Receive goal','Bind profile','Compile plan','Read notes','Execute steps','Collect outputs','Check structure','Record result']
 let stage = 0, current, plan, runs = 0, revision = 0
 const historyLog = []
+let pendingRating
+function recentForGoal() {
+  return plan?.version === 2 && plan.goal === current.goal ? plan.recent : []
+}
+function viewMemory(recent) {
+  const { scores, first, tied } = preference(current.requested,recent)
+  $('memory').hidden = false
+  $('total').textContent = recent.length + ' / 5 ratings'
+  $('bars').replaceChildren()
+  for (const { key, votes } of scores) {
+    const line = el('div','',first === key ? 'score winner' : 'score')
+    const meter = el('div','','meter')
+    for (let i=0;i<5;i++) meter.append(el('span','', i < votes ? 'fill' : ''))
+    line.append(el('span',labels[key]),meter,el('span',String(votes)))
+    $('bars').append(line)
+  }
+  $('reason').textContent = first
+    ? labels[first] + ' leads with ' + scores.find(s=>s.key===first).votes + ' picks. It runs first next time.'
+    : (tied ? 'Tied scores. Using the original order.' :
+      'A step needs two picks and a clear lead in the last five ratings to take priority.')
+  $('clear').hidden = stage !== 2 || recent.length === 0
+}
+function refreshPlan() {
+  $('code').textContent = emit(plan)
+  $('purpose').textContent = plan.goal
+  $('planTitle').textContent = 'Next run & export'
+  renderSteps(plan.steps)
+  $('memory').hidden = plan.version !== 2
+  if (plan.version === 2) viewMemory(plan.recent)
+}
+function clearFeedback() {
+  pendingRating = undefined
+  $('rate').replaceChildren()
+  $('feedback').hidden = true
+}
+function offerRating(result, detail) {
+  clearFeedback()
+  if (!result.prefer) return
+  $('feedback').hidden = false
+  $('prompt').textContent = 'One optional pick per run. Your choice updates the next run and both exports.'
+  pendingRating = result.prefer
+  for (const {key,label} of result.output.results) {
+    const b = el('button',label)
+    b.dataset.key = key
+    b.onclick = () => {
+      if (pendingRating !== result.prefer) return
+      const next = pendingRating(key)
+      pendingRating = undefined
+      plan = next
+      refreshPlan()
+      detail.append(el('p','Preferred · '+label+' → Next first step · '+plan.steps[0].label))
+      $('rate').replaceChildren()
+      $('prompt').textContent = 'Saved “'+label+'”. Next cycle starts with '+plan.steps[0].label.toLowerCase()+'.'
+      message(7,'Choice saved','The results below keep their original order. The next plan is ready.')
+    }
+    $('rate').append(b)
+  }
+}
+$('clear').onclick = () => {
+  plan = build(personalize(current,{...plan.profile, ignore:plan.profile.ignored.join(' ')}))
+  clearFeedback()
+  refreshPlan()
+  message(7,'Cleared','The next cycle uses the original order. Session history is unchanged.')
+}
+
 
 function el(tag, text, cls) {
   const node = document.createElement(tag)
@@ -70,6 +135,14 @@ function preview() {
   } else if (stage === 1) {
     $('planTitle').textContent = 'Plan preview'
     const role = $('personal').elements.role.value
+    $('memory').hidden = role !== 'Adaptive'
+    if (role === 'Adaptive') {
+      const recent = recentForGoal()
+      viewMemory(recent)
+      renderSteps(stepsFor(current.requested,role,recent))
+      message(1,'Initiated','Your choices set the order. All requested steps stay in the plan.')
+      return
+    }
     const first = roles[role]
     renderSteps(stepsFor(current.requested,role))
     message(1,'Initiated',role + ' puts ' + labels[first].toLowerCase() + ' first.')
@@ -77,6 +150,8 @@ function preview() {
 }
 function show(n) {
   stage = n
+  clearFeedback()
+  $('memory').hidden = true
   $('error').hidden = true
   ;['start','personal','built'].forEach((id,i) => {
     $(id).hidden = n !== i
@@ -101,14 +176,14 @@ for (const [key,label] of Object.entries(labels)) {
   }
   $('choices').append(b)
 }
-for (const [name,key] of Object.entries(roles)) {
+for (const [name,key] of Object.entries({Adaptive:null,...roles})) {
   const control = el('input','')
   control.type = 'radio'
   control.name = 'role'
   control.value = name
-  control.defaultChecked = name === 'Analyst'
+  control.defaultChecked = name === 'Adaptive'
   const label = el('label','')
-  label.append(control,name,el('span',labels[key]))
+  label.append(control,name,el('span',labels[key] || 'Learn from ratings'))
   $('roles').append(label)
 }
 function bind(id,fn) {
@@ -128,24 +203,48 @@ bind('start', () => {
   $('name').focus()
 })
 bind('personal', () => {
-  const profile = {name:$('name').value, role:$('personal').elements.role.value,
+  const profile = {name:$('name').value.trim() || 'Anonymous', role:$('personal').elements.role.value,
     limit:$('limit').valueAsNumber, ignore:$('ignore').value}
-  plan = build(personalize(current,profile))
+  const recent = profile.role === 'Adaptive' ? recentForGoal() : []
+  activate(build(personalize(current,profile),recent),true)
+})
+function activate(next,autoRun) {
+  plan = next
   revision++
   runs = 0
   show(2)
-  $('code').textContent = emit(plan)
-  $('purpose').textContent = plan.goal
-  $('planTitle').textContent = 'Compiled steps'
-  renderSteps(plan.steps)
+  refreshPlan()
   $('out').replaceChildren()
   $('resultTitle').textContent = plan.profile.name + ' · ' + plan.profile.role
   message(2,'Built','Ready to run on your notes.')
   $('rerun').textContent = 'Run framework →'
-  if ($('notes').value.trim()) execute()
-})
+  if (autoRun && $('notes').value.trim()) execute()
+}
+$('load').onclick = () => $('file').click()
+$('file').onchange = async () => {
+  const file = $('file').files[0]
+  if (!file) return
+  $('file').value = ''
+  try {
+    if (file.size > 32768) throw Error('Plan exceeds 32 KiB.')
+    const next = restore(JSON.parse(await file.text()))
+    if (stage !== 0) return
+    const profile = next.profile
+    $('goal').value = next.goal
+    current = initiate(next.goal)
+    $('name').value = profile.name
+    $('personal').elements.role.value = profile.role
+    $('limit').value = profile.limit
+    $('ignore').value = profile.ignored.join(' ')
+    activate(next,false)
+  } catch(err) {
+    $('error').textContent = 'Could not load plan. Choose an unmodified Process JSON export.'
+    $('error').hidden = false
+  }
+}
 function execute() {
-  const { output: result, trace } = cycle(plan,$('notes').value)
+  const completed = cycle(plan,$('notes').value)
+  const { output: result, trace } = completed
   runs++
   $('out').replaceChildren()
   for (const r of result.results) {
@@ -169,9 +268,11 @@ function execute() {
   for (const step of trace) details.append(el('p',step.symbol+' '+step.action+' · '+step.detail))
   line.append(details)
   $('log').prepend(line)
+  offerRating(completed, details)
 }
 bind('execute',execute)
 $('notes').oninput = () => {
+  clearFeedback()
   $('out').replaceChildren()
   $('error').hidden = true
   message(3,'Input changed','Run the framework to update the results.')
@@ -182,6 +283,8 @@ $('reset').onclick = () => {
   $('start').reset()
   $('personal').reset()
   $('execute').reset()
+  $('code').textContent = ''
+  $('out').replaceChildren()
   current = plan = undefined
   show(0)
   $('goal').select()

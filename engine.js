@@ -1,4 +1,4 @@
-// PROCESS 001 • The exported module embeds this same runtime, without the UI.
+// PROCESS 002 • The exported module embeds this same runtime, without the UI.
 ;(function (root) {
   'use strict'
   const roles = Object.freeze({ Analyst: 'terms', Editor: 'questions', Planner: 'actions' })
@@ -27,23 +27,49 @@
     if (process?.stage !== 'initiated') throw Error('Initiate a process first.')
     if (typeof name !== 'string' || !name.trim() || name.length > 40)
       throw Error('Enter a process name of 1–40 characters.')
-    if (typeof role !== 'string' || !Object.hasOwn(roles, role)) throw Error('Select a role.')
+    if (typeof role !== 'string' || (role !== 'Adaptive' && !Object.hasOwn(roles, role))) throw Error('Select a role.')
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw Error('Choose a limit of 1–20.')
     if (typeof ignore !== 'string' || ignore.length > 300) throw Error('Use up to 300 characters for ignored words.')
     const ignored = [...new Set(ignore.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])]
     return { ...process, stage: 'personalized', profile: { name: name.trim(), role, limit, ignored } }
   }
 
-  function stepsFor(requested,role) {
+  // The adaptive process never inserts an unrequested operation.
+  function preference(requested, recent = []) {
+    if (!Array.isArray(recent) || recent.length > 5 ||
+        Array.from(recent).some(key => !requested.includes(key)))
+      throw Error('Invalid preference history.')
+    const scores = requested.map(key => ({
+      key, votes: recent.filter(vote => vote === key).length
+    }))
+    const high = Math.max(...scores.map(s => s.votes))
+    const leaders = scores.filter(s => s.votes === high)
+    const first = high >= 2 && leaders.length === 1 ? leaders[0].key : null
+    return { first, scores, tied: high >= 2 && leaders.length > 1 }
+  }
+
+  function stepsFor(requested,role,recent = []) {
+    if (role === 'Adaptive') {
+      const { first } = preference(requested,recent)
+      const order = first ? [first, ...requested.filter(k => k !== first)] : requested
+      return order.map(key => ({
+        key, label: labels[key], source: key === first ? 'feedback' : 'goal'
+      }))
+    }
     const first = roles[role]
     return [...new Set([first, ...requested])].map(key => ({
       key, label: labels[key],
       source: key === first ? (requested.includes(key) ? 'role + goal' : 'role') : 'goal'
     }))
   }
-  function build(process) {
+  function build(process, recent = []) {
     if (process?.stage !== 'personalized') throw Error('Personalize the process first.')
     const { goal, profile, requested } = process
+    if (profile.role === 'Adaptive') {
+      const steps = stepsFor(requested, profile.role, recent)
+      return { version: 2, cycle: '{[(<>)]}', goal, profile, steps, recent: [...recent] }
+    }
+    if (!Array.isArray(recent) || recent.length) throw Error('Fixed roles cannot take feedback.')
     const steps = stepsFor(requested, profile.role)
     return { version: 1, cycle: '{[(<>)]}', goal, profile, steps }
   }
@@ -80,17 +106,25 @@
     return { name, role, results }
   }
 
-  function cycle(plan, input) {
-    // Replay the saved goal and profile, then check the entire ordered plan.
+  function restore(plan) {
+    // Recreate from known operations only. Never evaluate a saved program.
+    if (!plan || !Array.isArray(plan.profile?.ignored) ||
+        plan.profile.ignored.some(word => typeof word !== 'string'))
+      throw Error('Expected a Process plan.')
     const opened = initiate(plan.goal)
     const bound = personalize(opened, {...plan.profile, ignore:plan.profile.ignored.join(' ')})
-    const rebuilt = build(bound)
+    const rebuilt = build(bound, plan.recent)
     if (JSON.stringify(rebuilt) !== JSON.stringify(plan)) throw Error('Plan differs from the compiled profile.')
+    return rebuilt
+  }
+
+  function cycle(plan, input) {
+    const rebuilt = restore(plan)
     const output = run(rebuilt,input)
-    return {
+    const result = {
       output,
       trace: [
-        ['Receive goal', opened.goal],
+        ['Receive goal', rebuilt.goal],
         ['Bind profile', output.name + ' · ' + output.role],
         ['Compile plan', rebuilt.steps.map(s=>s.key).join(' → ')],
         ['Read notes', input.length + ' characters'],
@@ -100,10 +134,24 @@
         ['Record result', 'Run complete']
       ].map(([action,detail],i)=>({symbol:plan.cycle[i],action,detail}))
     }
+    if (rebuilt.version === 2) {
+      const profile = rebuilt.profile
+      const bound = personalize(initiate(rebuilt.goal), {...profile, ignore:profile.ignored.join(' ')})
+      let used = false
+      result.prefer = key => {
+        if (used) throw Error('This run has already been rated.')
+        if (!bound.requested.includes(key)) throw Error('Choose a step from this run.')
+        const next = build(bound, [...rebuilt.recent, key].slice(-5))
+        used = true
+        return next
+      }
+    }
+    return result
   }
   function emit(plan) {
+    plan = restore(plan)
     // User content enters generated source only as a serialized data literal.
-    return '// PROCESS 001 · node framework.mjs < notes.txt\n' +
+    return '// PROCESS 002 · node framework.mjs < notes.txt\n' +
       'export const framework = ' + JSON.stringify(plan,null,2) + ';\n\n' +
       'export ' + run.toString() + '\n\n' +
       'export const execute = input => run(framework, input);\n' +
@@ -114,7 +162,7 @@
       "    try { console.log(JSON.stringify(execute(readFileSync(0,'utf8')),null,2)); }\n" +
       "    catch (e) { console.error(e.message); process.exitCode = 1; }\n  }\n}\n"
   }
-  const api = { initiate, personalize, build, run, cycle, stepsFor, emit, labels, roles }
+  const api = { initiate, personalize, build, run, cycle, stepsFor, preference, restore, emit, labels, roles }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else root.ProcessKit = api
 })(globalThis)

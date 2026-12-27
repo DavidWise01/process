@@ -79,3 +79,24 @@ footer{margin:30px 0;border-top:1px solid var(--edge);padding:20px 0;font:12px v
 #log details{margin:0;min-width:0}
 #log p{font:13px/1.5 var(--mono);margin:9px 0;color:var(--ink)}
 #resultTitle{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#roles label:first-child{flex-basis:100%}
+#roles label:first-child span{display:inline;margin-left:10px}
+.resume{display:flex;align-items:center;margin-top:18px;gap:12px;flex-wrap:wrap}
+.resume p{font-size:13px;flex:1;min-width:135px;margin:0}
+#feedback,.memory{margin-top:18px;padding:20px;border:1px solid var(--edge);border-radius:16px;background:#131a18}
+#feedback h3{font-weight:550;font-size:17px}
+#feedback p,.memory p{font-size:14px;margin:8px 0;color:var(--dim)}
+#rate{display:flex;gap:6px;flex-wrap:wrap}
+#rate button{font-size:13px;padding:8px 10px}
+.memory{padding:22px 26px}
+#total,.score>span:last-child{font:12px var(--mono);color:var(--dim)}
+#bars{margin:18px 0}
+.score{display:grid;grid-template-columns:1fr 38% 14px;align-items:center;gap:10px;margin-bottom:10px;font-size:14px}
+.score.winner{color:var(--lime)}
+.meter{display:flex;gap:3px}
+.meter span{height:7px;border-radius:2px;flex:1;background:#303a35}
+.meter .fill{background:#9cb8bb}
+.winner .fill{background:var(--lime)}
+#clear{font-size:13px;text-decoration:underline;text-underline-offset:4px;padding-bottom:0}
+@media(max-width:500px){.memory{padding:18px}.score{grid-template-columns:1fr 28% 14px}.memory small{font-size:11px}}
