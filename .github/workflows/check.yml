@@ -1,0 +1,22 @@
+name: Check Process
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test engine.test.js
+      - name: Check desktop and mobile in Chrome
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8765/ -o /dev/null
+          google-chrome --headless --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/browser.html > "$RUNNER_TEMP/report.html"
+          grep 'id="report"' "$RUNNER_TEMP/report.html"
+          grep -q 'id="report">PASS desktop + mobile</p>' "$RUNNER_TEMP/report.html"

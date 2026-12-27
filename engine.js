@@ -1,0 +1,120 @@
+// PROCESS 001 • The exported module embeds this same runtime, without the UI.
+;(function (root) {
+  'use strict'
+  const roles = Object.freeze({ Analyst: 'terms', Editor: 'questions', Planner: 'actions' })
+  const labels = Object.freeze({
+    terms: 'Recurring words', questions: 'Open questions',
+    actions: 'Action items', duplicates: 'Repeated lines', stats: 'Word & line counts'
+  })
+  const patterns = {
+    terms: /\b(keywords?|themes?|patterns?|terms?|frequency|recurring words|frequent words|repeated words)\b/i,
+    questions: /\b(questions?|queries)\b/i,
+    actions: /\b(actions?|tasks?|to[ -]?dos?|follow[ -]?ups?)\b/i,
+    duplicates: /\b(duplicates?|repeated lines|duplicate lines)\b/i,
+    stats: /\b(counts?|stats|statistics|metrics)\b/i
+  }
+  function initiate(input) {
+    if (typeof input !== 'string' || !input.trim() || input.length > 400)
+      throw Error('Enter a goal between 1 and 400 characters.')
+    const goal = input.trim()
+    const all = /\b(swarm it|zerg it)\b/i.test(goal)
+    const requested = Object.keys(patterns).filter(key => all || patterns[key].test(goal))
+    if (!requested.length) throw Error('Choose a supported task below or mention it in your goal.')
+    return { stage: 'initiated', goal, requested }
+  }
+
+  function personalize(process, { name, role, limit, ignore = '' }) {
+    if (process?.stage !== 'initiated') throw Error('Initiate a process first.')
+    if (typeof name !== 'string' || !name.trim() || name.length > 40)
+      throw Error('Enter a process name of 1–40 characters.')
+    if (typeof role !== 'string' || !Object.hasOwn(roles, role)) throw Error('Select a role.')
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw Error('Choose a limit of 1–20.')
+    if (typeof ignore !== 'string' || ignore.length > 300) throw Error('Use up to 300 characters for ignored words.')
+    const ignored = [...new Set(ignore.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])]
+    return { ...process, stage: 'personalized', profile: { name: name.trim(), role, limit, ignored } }
+  }
+
+  function stepsFor(requested,role) {
+    const first = roles[role]
+    return [...new Set([first, ...requested])].map(key => ({
+      key, label: labels[key],
+      source: key === first ? (requested.includes(key) ? 'role + goal' : 'role') : 'goal'
+    }))
+  }
+  function build(process) {
+    if (process?.stage !== 'personalized') throw Error('Personalize the process first.')
+    const { goal, profile, requested } = process
+    const steps = stepsFor(requested, profile.role)
+    return { version: 1, cycle: '{[(<>)]}', goal, profile, steps }
+  }
+
+  // Self-contained: keep all dependencies inside this function for export.
+  function run(plan, input) {
+    if (typeof input !== 'string' || !input.trim() || input.length > 100000)
+      throw Error('Supply 1–100,000 characters of notes.')
+    const lines = input.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean)
+    const words = input.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []
+    const { name, role, limit, ignored } = plan.profile
+    const skip = new Set([...ignored, ...'the and that this are for from with what when who how can will was have our into should'.split(' ')])
+    function repeated(items) {
+      const counts = new Map()
+      for (const s of items) counts.set(s, (counts.get(s) || 0) + 1)
+      return [...counts].filter(([,n]) => n > 1).sort((a,b) => b[1]-a[1])
+        .map(([s,n]) => s + ' × ' + n)
+    }
+    const operations = {
+      terms: () => repeated(words.filter(w => w.length > 2 && !skip.has(w))),
+      questions: () => lines.filter(s => /[?？]$/.test(s)),
+      actions: () => lines.filter(s => /^(?:(?:todo|action|task)\s*:|(?:[-*]\s*)?\[ \])/i.test(s)),
+      duplicates: () => repeated(lines),
+      stats: () => [words.length + ' words · ' + lines.length + ' nonempty lines']
+    }
+    const results = plan.steps.map(({key, label}) => {
+      if (!Object.hasOwn(operations, key)) throw Error('Unsupported step.')
+      const matches = operations[key]()
+      return { key, label, total: matches.length, items: matches.slice(0,limit) }
+    })
+    if (!results.length || new Set(results.map(r => r.key)).size !== results.length ||
+        results.some(r => r.items.length !== Math.min(limit,r.total) || r.items.some(s => typeof s !== 'string')))
+      throw Error('Invalid result structure.')
+    return { name, role, results }
+  }
+
+  function cycle(plan, input) {
+    // Replay the saved goal and profile, then check the entire ordered plan.
+    const opened = initiate(plan.goal)
+    const bound = personalize(opened, {...plan.profile, ignore:plan.profile.ignored.join(' ')})
+    const rebuilt = build(bound)
+    if (JSON.stringify(rebuilt) !== JSON.stringify(plan)) throw Error('Plan differs from the compiled profile.')
+    const output = run(rebuilt,input)
+    return {
+      output,
+      trace: [
+        ['Receive goal', opened.goal],
+        ['Bind profile', output.name + ' · ' + output.role],
+        ['Compile plan', rebuilt.steps.map(s=>s.key).join(' → ')],
+        ['Read notes', input.length + ' characters'],
+        ['Execute steps', output.results.length + ' operations'],
+        ['Collect outputs', output.results.reduce((n,r)=>n+r.items.length,0) + ' displayed rows'],
+        ['Check structure', 'Unique steps and row limits checked'],
+        ['Record result', 'Run complete']
+      ].map(([action,detail],i)=>({symbol:plan.cycle[i],action,detail}))
+    }
+  }
+  function emit(plan) {
+    // User content enters generated source only as a serialized data literal.
+    return '// PROCESS 001 · node framework.mjs < notes.txt\n' +
+      'export const framework = ' + JSON.stringify(plan,null,2) + ';\n\n' +
+      'export ' + run.toString() + '\n\n' +
+      'export const execute = input => run(framework, input);\n' +
+      "if (typeof process !== 'undefined' && process.argv?.[1] && process.versions?.node) {\n" +
+      "  const { pathToFileURL } = await import('node:url');\n" +
+      "  if (import.meta.url === pathToFileURL(process.argv[1]).href) {\n" +
+      "    const { readFileSync } = await import('node:fs');\n" +
+      "    try { console.log(JSON.stringify(execute(readFileSync(0,'utf8')),null,2)); }\n" +
+      "    catch (e) { console.error(e.message); process.exitCode = 1; }\n  }\n}\n"
+  }
+  const api = { initiate, personalize, build, run, cycle, stepsFor, emit, labels, roles }
+  if (typeof module !== 'undefined' && module.exports) module.exports = api
+  else root.ProcessKit = api
+})(globalThis)

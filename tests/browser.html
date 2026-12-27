@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Process browser checks</title>
+<p id="report">Waiting for the builder</p>
+<iframe title="Builder" width="1200" height="950" src="../index.html"></iframe>
+<script>
+const frame = document.querySelector('iframe')
+const report = document.querySelector('#report')
+function check(ok, label) {
+  if (!ok) throw Error(label)
+}
+window.addEventListener('load', () => {
+  try {
+    const doc = frame.contentDocument
+    const get = id => doc.getElementById(id)
+    for (const width of [1200,390]) {
+      frame.width = width
+      const fits = () => check(doc.body.scrollWidth <= frame.contentWindow.innerWidth,'overflow at '+width)
+      get('reset').click()
+      fits()
+      check(get('steps').children.length === 2,'two initial steps')
+      get('start').requestSubmit()
+      check(!get('personal').hidden,'profile visible')
+      doc.querySelector('input[value="Planner"]').click()
+      fits()
+      get('personal').requestSubmit()
+      check(get('out').firstElementChild.textContent === 'Action items','role priority')
+      check(get('code').textContent.includes('export const execute'),'generated module')
+      fits()
+      get('notes').value = 'TODO: Repeat repeat\nWho?'
+      get('notes').dispatchEvent(new Event('input'))
+      get('rerun').click()
+      check(get('state').textContent.includes('Cycle 2'),'cycle 2')
+      check(get('out').textContent.includes('repeat × 2'),'new results')
+      get('edit').click()
+      get('back').click()
+      get('goal').value = 'unknown'
+      get('start').requestSubmit()
+      check(!get('error').hidden,'unknown goal refused')
+      get('goal').value = 'swarm it'
+      get('goal').dispatchEvent(new Event('input'))
+      check(get('steps').children.length === 5,'five steps')
+    }
+    report.textContent = 'PASS desktop + mobile'
+  } catch (e) { report.textContent = 'FAIL ' + e.message }
+})
+</script>
+</html>
