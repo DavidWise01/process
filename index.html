@@ -13,7 +13,7 @@
   <a class="git" href="https://github.com/DavidWise01/process">GitHub ↗</a>
 </div></header>
 <main class="wrap">
-  <div class="title"><div><small>002 &nbsp; / &nbsp; Learning from feedback</small>
+  <div class="title"><div><small>003 &nbsp; / &nbsp; Outcome-based ordering</small>
   <h1>Framework builder</h1></div>
   <button class="plain" id="reset">↺ &nbsp; New process</button></div>
   <div class="layout">
@@ -30,11 +30,11 @@
         <button class="primary">Initiate process <span>→</span></button>
         <div class="resume"><button type="button" id="load">Load a saved plan</button>
           <input type="file" id="file" accept=".json,application/json" hidden>
-          <p>Resume with your settings and recent choices.</p></div>
+          <p>Resume with your settings and recent history.</p></div>
       </form>
       <form id="personal" hidden>
         <h2>How should it prioritize?</h2>
-        <p>Start anonymously and let your ratings set the order, or choose a fixed role. You can give the process a name at any time.</p>
+        <p>Automatic starts with the original order and learns which steps return matches. Adaptive uses your ratings. Fixed roles always put their specialty first.</p>
         <label for="name">Process name · optional</label>
         <input id="name" maxlength="40" placeholder="Anonymous">
         <fieldset><legend>Role</legend><div id="roles"></div></fieldset>
@@ -48,6 +48,13 @@
       <div id="built" hidden>
         <h2 id="resultTitle"></h2>
         <p id="purpose"></p>
+        <section id="prediction" hidden>
+          <small>Automatic · next cycle</small>
+          <h3 id="first"></h3>
+          <p id="explain" aria-live="polite"></p>
+          <button type="button" id="sample">Run next sample</button>
+          <p id="sampleNote">Try three different task lists. Your own notes stay in the editor.</p>
+        </section>
         <form id="execute">
           <label for="notes">Input notes</label>
           <textarea id="notes" rows="6" maxlength="100000" required>Jane tracks the signal across cycles.
@@ -63,6 +70,7 @@ Which signal returned?
           <p id="prompt"></p>
           <div id="rate"></div>
         </section>
+        <p id="last" hidden></p>
         <div id="out" aria-live="polite"></div>
         <details id="source"><summary>Inspect generated JavaScript</summary><pre id="code"></pre></details>
         <div class="downloads"><button id="download">↓ &nbsp; Framework .mjs</button><button id="json">↓ &nbsp; Plan .json</button></div>
@@ -77,7 +85,7 @@ Which signal returned?
         <p id="caption"></p>
       </div>
       <section class="memory" hidden id="memory">
-        <div class="row"><small>Preference history</small><span id="total"></span></div>
+        <div class="row"><small id="memoryTitle">Preference history</small><span id="total"></span></div>
         <div id="bars"></div>
         <p id="reason" aria-live="polite"></p>
         <button class="plain" id="clear" type="button">Clear preferences</button>

@@ -100,3 +100,11 @@ footer{margin:30px 0;border-top:1px solid var(--edge);padding:20px 0;font:12px v
 .winner .fill{background:var(--lime)}
 #clear{font-size:13px;text-decoration:underline;text-underline-offset:4px;padding-bottom:0}
 @media(max-width:500px){.memory{padding:18px}.score{grid-template-columns:1fr 28% 14px}.memory small{font-size:11px}}
+#roles label:nth-child(-n+2){flex:1 1 40%}
+#roles label:nth-child(-n+2) span{display:block;margin:5px 0 0}
+#prediction{background:#142019;border:1px solid #405639;border-radius:14px;padding:18px}
+#prediction h3{margin-top:6px;font-weight:550;font-size:21px}
+#prediction p{font-size:14px;margin:7px 0 14px}
+#prediction #sampleNote{font-size:13px;margin:8px 0 0}
+#sample{border-color:#759853;color:var(--lime);font-size:14px}
+#last{margin:18px 0 0;color:var(--lime);font-size:14px}

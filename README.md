@@ -1,12 +1,53 @@
 # Process
 
-**002 · Experiential personalization**
+**003 · Automatic ordering from execution outcomes**
+
+The process can now predict which step will have a result to show first, without asking for a rating. It always executes all requested operations. This changes presentation and execution order. It does not establish that a result is useful to a person, or reduce the amount of work.
+
+## Try Automatic
+
+Open `index.html` from a downloaded copy. Keep the default goal. Choose **Initiate process**, leave **Automatic** selected, then choose **Build framework**. Building or importing alone records nothing. Choose **Run sample** three times. The first two task lists give action items a clear lead. On the third run action items appear first. Samples count as real observations and leave your editor untouched. Use **Clear preferences** before testing your own inputs if you want a clean start.
+
+On each successful cycle, every content operation with at least one match earns one point, regardless of output volume. Word and line counts always produce a summary and do not compete. The last five completed cycles count, including misses and repeat submissions. A unique leader with two or more points goes first **on the next run**. Ties or insufficient evidence restore the original order. The other steps keep their relative order. Session history preserves the old run and its next decision.
+
+Save **Plan .json** to resume in the builder. Version 3 embeds up to five arrays of matched operation names alongside the profile and goal. Raw notes and output strings stay out of the plan. Changing the goal, building another mode or changing the automatic word exclusions starts a new history. A saved plan may disclose the kind of material analyzed. The earlier fixed and rated plans still load.
+
+## What the experiment found
+
+We scored whether the first step matched **before** updating the order. Each synthetic input has exactly one matching operation among recurring words, questions and actions. Every stream starts fresh. The previous-match control starts with recurring words and then uses the last matching operation.
+
+| Input sequence | Original order | Automatic | Previous match |
+| --- | ---: | ---: | ---: |
+| Eight tasks | 0/8 | 6/8 | 7/8 |
+| Four tasks, four questions, four repeated-word inputs | 4/12 | 4/12 | 9/12 |
+| Alternating tasks and repeated words | 4/8 | 1/8 | 0/8 |
+| All 6,561 length-eight streams | 17,496/52,488 | 17,496/52,488 | 17,496/52,488 |
+
+Recent frequency helps on repeated inputs but lags abrupt changes. For each possible prefix in the exhaustive set, all three next types appear equally often. Any method choosing one step from the prefix alone must score one third on that set. These synthetic streams do not estimate real-world performance.
+
+Run `node experiment.js` to reproduce [the counts](experiment.json). The [experiment](experiment.js) uses the same engine as the builder. Run `node --test engine.test.js` to verify the results and earlier modes.
+
+## Continue learning outside the browser
+
+An Automatic JavaScript export includes a pure transition function. Pass the returned plan explicitly to keep learning. Calling `execute` or the one-shot CLI instead leaves the exported snapshot unchanged.
+
+```js
+import { framework, advance } from './framework.mjs'
+let plan = framework
+for (const input of ['TASK: Align', 'TODO: Record', '[ ] Publish']) {
+  const { output, next } = advance(input, plan)
+  console.log(output.results[0].label, '→', next.steps[0].label)
+  plan = next
+}
+```
+
+## PROCESS-002 · Explicit ratings
 
 Start with an anonymous process. Run it, choose which result helped you, then watch the next framework change. This is a deterministic ranking rule over five text operations. Everything runs locally without a model, account, package install or server.
 
-## See a preference emerge
+### See a preference emerge
 
-Open `index.html` from a downloaded copy. Leave the example goal in place and select **Initiate process**. Leave the name blank, keep **Adaptive** and choose **Build framework**. The sample notes run immediately.
+Open `index.html` from a downloaded copy. Leave the example goal in place and select **Initiate process**. Leave the name blank, select **Adaptive** and choose **Build framework**. The sample notes run immediately.
 
 | Completed run | Choose | What runs first next time |
 | --- | --- | --- |
@@ -93,7 +134,7 @@ console.log(resumed.steps.map(s => s.key)) // ['actions', 'terms']
 | count, statistics, metrics | Count Unicode letter/number tokens and nonempty lines. |
 | swarm it, zerg it | Select all five operations, executed sequentially. |
 
-Only recognized positive keywords select steps. Negation and arbitrary instructions are outside this grammar. Selecting a chip rewrites the goal as the selected terms. Unrecognized goals stop at initiation. Inputs are limited to 100,000 UTF-16 units. Only fixed roles add a priority step. Adaptive mode reorders operations already selected by the goal.
+Only recognized positive keywords select steps. Negation and arbitrary instructions are outside this grammar. Selecting a chip rewrites the goal as the selected terms. Unrecognized goals stop at initiation. Inputs are limited to 100,000 UTF-16 units. Only fixed roles add a priority step. Both learning modes reorder operations already selected by the goal.
 
 ## The cycle `{[(<>)]}`
 
@@ -110,7 +151,7 @@ Each run in the builder replays the goal and profile, checks the regenerated pla
 | `]` | Check output structure and row limits |
 | `}` | Record a summary and return to the ready state |
 
-The trace describes the operations of a completed cycle. The checks cover structure, not semantic correctness. An optional rating after closure changes only the next plan. The browser holds no trained model.
+The trace describes the operations of a completed cycle. The checks cover structure, not semantic correctness. A rating or an automatic observation changes only the next plan. The browser holds no trained model.
 
 ## Verify
 

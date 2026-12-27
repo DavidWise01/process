@@ -1,0 +1,37 @@
+{
+  "metric": "Number of inputs where the first operation returned a match",
+  "types": [
+    "terms",
+    "questions",
+    "actions"
+  ],
+  "digitOrder": "0 = terms, 1 = questions, 2 = actions",
+  "repeatedTasks": {
+    "sequences": 1,
+    "inputs": 8,
+    "original": 0,
+    "automatic": 6,
+    "previous": 7
+  },
+  "changingBlocks": {
+    "sequences": 1,
+    "inputs": 12,
+    "original": 4,
+    "automatic": 4,
+    "previous": 9
+  },
+  "alternating": {
+    "sequences": 1,
+    "inputs": 8,
+    "original": 4,
+    "automatic": 1,
+    "previous": 0
+  },
+  "allLengthEight": {
+    "sequences": 6561,
+    "inputs": 52488,
+    "original": 17496,
+    "automatic": 17496,
+    "previous": 17496
+  }
+}

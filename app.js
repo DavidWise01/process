@@ -1,18 +1,25 @@
 'use strict'
-const { initiate, personalize, build, cycle, stepsFor, preference, restore, emit, labels, roles } = ProcessKit
+const { initiate, personalize, build, cycle, stepsFor, preference, outcomeScores, restore, emit, labels, roles } = ProcessKit
 const $ = id => document.getElementById(id)
 const symbols = '{[(<>)]}'
 const meanings = ['Receive goal','Bind profile','Compile plan','Read notes','Execute steps','Collect outputs','Check structure','Record result']
 let stage = 0, current, plan, runs = 0, revision = 0
 const historyLog = []
-let pendingRating
+let pendingRating, sampleIndex = 0
+const samples = ['TODO: Align the camera.', 'TASK: Test the microphone.', '[ ] Publish draft.']
 function recentForGoal() {
-  return plan?.version === 2 && plan.goal === current.goal ? plan.recent : []
+  const role = $('personal').elements.role.value
+  if (!plan || plan.goal !== current.goal || plan.profile.role !== role) return []
+  if (role === 'Automatic' && JSON.stringify(plan.profile.ignored) !==
+      JSON.stringify([...new Set($('ignore').value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])])) return []
+  return plan.recent || []
 }
 function viewMemory(recent) {
-  const { scores, first, tied } = preference(current.requested,recent)
+  const auto = $('personal').elements.role.value === 'Automatic'
+  const { scores, first, tied } = (auto ? outcomeScores : preference)(current.requested,recent)
+  $('memoryTitle').textContent = auto ? 'Match history' : 'Preference history'
   $('memory').hidden = false
-  $('total').textContent = recent.length + ' / 5 ratings'
+  $('total').textContent = recent.length + (auto ? ' / 5 runs' : ' / 5 ratings')
   $('bars').replaceChildren()
   for (const { key, votes } of scores) {
     const line = el('div','',first === key ? 'score winner' : 'score')
@@ -25,6 +32,18 @@ function viewMemory(recent) {
     ? labels[first] + ' leads with ' + scores.find(s=>s.key===first).votes + ' picks. It runs first next time.'
     : (tied ? 'Tied scores. Using the original order.' :
       'A step needs two picks and a clear lead in the last five ratings to take priority.')
+  if (auto) {
+    const why = scores.length < 2 ? 'Choose at least two content steps to see the order change.'
+      : first ? labels[first]+' had matches in '+scores.find(s=>s.key===first).votes+' of the last '+recent.length+' runs and leads outright.'
+      : tied ? 'The leaders are tied. The original order applies.'
+      : 'A step must match in at least two runs and lead outright to take priority.'
+    $('reason').textContent = 'One point per matching step in each of the last five runs. Counts are excluded.'
+    if (stage === 1) $('reason').textContent += ' '+why
+    if (stage === 2) {
+      $('first').textContent = plan.steps[0].label+' first'
+      $('explain').textContent = why
+    }
+  }
   $('clear').hidden = stage !== 2 || recent.length === 0
 }
 function refreshPlan() {
@@ -32,8 +51,9 @@ function refreshPlan() {
   $('purpose').textContent = plan.goal
   $('planTitle').textContent = 'Next run & export'
   renderSteps(plan.steps)
-  $('memory').hidden = plan.version !== 2
-  if (plan.version === 2) viewMemory(plan.recent)
+  $('prediction').hidden = plan.version !== 3
+  $('memory').hidden = plan.version === 1
+  if (plan.version !== 1) viewMemory(plan.recent)
 }
 function clearFeedback() {
   pendingRating = undefined
@@ -136,11 +156,11 @@ function preview() {
     $('planTitle').textContent = 'Plan preview'
     const role = $('personal').elements.role.value
     $('memory').hidden = role !== 'Adaptive'
-    if (role === 'Adaptive') {
+    if (role === 'Adaptive' || role === 'Automatic') {
       const recent = recentForGoal()
       viewMemory(recent)
       renderSteps(stepsFor(current.requested,role,recent))
-      message(1,'Initiated','Your choices set the order. All requested steps stay in the plan.')
+      message(1,'Initiated',role === 'Automatic' ? 'Results from prior cycles set the next priority.' : 'Your choices set the order. All requested steps stay in the plan.')
       return
     }
     const first = roles[role]
@@ -176,14 +196,14 @@ for (const [key,label] of Object.entries(labels)) {
   }
   $('choices').append(b)
 }
-for (const [name,key] of Object.entries({Adaptive:null,...roles})) {
+for (const [name,key] of Object.entries({Automatic:null,Adaptive:null,...roles})) {
   const control = el('input','')
   control.type = 'radio'
   control.name = 'role'
   control.value = name
-  control.defaultChecked = name === 'Adaptive'
+  control.defaultChecked = name === 'Automatic'
   const label = el('label','')
-  label.append(control,name,el('span',labels[key] || 'Learn from ratings'))
+  label.append(control,name,el('span',labels[key] || (name === 'Automatic' ? 'Learn from matches' : 'Learn from ratings')))
   $('roles').append(label)
 }
 function bind(id,fn) {
@@ -205,11 +225,14 @@ bind('start', () => {
 bind('personal', () => {
   const profile = {name:$('name').value.trim() || 'Anonymous', role:$('personal').elements.role.value,
     limit:$('limit').valueAsNumber, ignore:$('ignore').value}
-  const recent = profile.role === 'Adaptive' ? recentForGoal() : []
+  const recent = recentForGoal()
   activate(build(personalize(current,profile),recent),true)
 })
 function activate(next,autoRun) {
   plan = next
+  sampleIndex = 0
+  $('last').hidden = true
+  $('sample').textContent = 'Run sample 1 of 3'
   revision++
   runs = 0
   show(2)
@@ -218,7 +241,7 @@ function activate(next,autoRun) {
   $('resultTitle').textContent = plan.profile.name + ' · ' + plan.profile.role
   message(2,'Built','Ready to run on your notes.')
   $('rerun').textContent = 'Run framework →'
-  if (autoRun && $('notes').value.trim()) execute()
+  if (autoRun && plan.version !== 3 && $('notes').value.trim()) execute()
 }
 $('load').onclick = () => $('file').click()
 $('file').onchange = async () => {
@@ -242,8 +265,8 @@ $('file').onchange = async () => {
     $('error').hidden = false
   }
 }
-function execute() {
-  const completed = cycle(plan,$('notes').value)
+function execute(input = $('notes').value, sample = false) {
+  const completed = cycle(plan,input)
   const { output: result, trace } = completed
   runs++
   $('out').replaceChildren()
@@ -269,9 +292,25 @@ function execute() {
   line.append(details)
   $('log').prepend(line)
   offerRating(completed, details)
+  if (completed.next) {
+    plan = completed.next
+    refreshPlan()
+    const used = result.results[0]
+    $('last').hidden = false
+    $('last').textContent = (sample ? 'Sample · '+input : 'Your notes') +
+      ' — '+used.label+' ran first and returned '+used.total+' match'+(used.total===1?'':'es')+'.'
+    message(7,'Cycle '+runs+' complete','Next up · '+plan.steps[0].label)
+  }
+}
+$('sample').onclick = () => {
+  $('error').hidden = true
+  execute(samples[sampleIndex],true)
+  sampleIndex = (sampleIndex+1) % samples.length
+  $('sample').textContent = 'Run sample '+(sampleIndex+1)+' of 3'
 }
 bind('execute',execute)
 $('notes').oninput = () => {
+  $('last').hidden = true
   clearFeedback()
   $('out').replaceChildren()
   $('error').hidden = true

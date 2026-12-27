@@ -151,3 +151,65 @@ test('the saved plan resumes feedback and the exported module runs the learned o
   assert.equal(module.execute(notes).results[0].key,'actions')
   assert.deepEqual(module.framework.recent,['actions','actions'])
 })
+
+const automatic = (goal='swarm it') => compile(goal,{role:'Automatic',name:'Anonymous'})
+test('automatic uses prior cycles and keeps every selected operation', () => {
+  const start = automatic()
+  const step1 = cycle(start,'TODO: First')
+  const step2 = cycle(step1.next,'TASK: Second')
+  const step3 = cycle(step2.next,'[ ] Third')
+  assert.equal(step1.prefer,undefined)
+  assert.deepEqual(start.recent,[])
+  assert.equal(step2.output.results[0].key,'terms')
+  assert.equal(step3.output.results[0].key,'actions')
+  assert.deepEqual(step2.next.steps.map(s=>s.key),['actions','terms','questions','duplicates','stats'])
+  assert.deepEqual(step3.next.recent,[['actions'],['actions'],['actions']])
+  assert.equal(step3.trace.map(s=>s.symbol).join(''),'{[(<>)]}')
+  assert.ok(!JSON.stringify(step3.next).includes('Third'))
+})
+test('all matching operations score once regardless of row limit, count or order', () => {
+  let plan = compile('swarm it',{role:'Automatic',limit:1})
+  for (const input of ['TODO: First','TODO: Second']) plan = cycle(plan,input).next
+  const result = cycle(plan,notes)
+  assert.deepEqual(result.next.recent.at(-1),['terms','questions','actions','duplicates'])
+  assert.ok(result.output.results[0].total > 1)
+  assert.deepEqual(cycle(automatic('stats'),'alpha').next.recent,[[]])
+  const neutral = cycle(automatic(),notes)
+  assert.deepEqual(cycle(neutral.next,notes).next.steps,automatic().steps)
+})
+test('ties, misses and shifts age out earlier preferences', () => {
+  let plan = automatic()
+  for (const input of ['TASK: Test','TASK: Build','Ready?','Who?']) plan = cycle(plan,input).next
+  assert.deepEqual(plan.steps,automatic().steps)
+  plan = cycle(plan,'How?').next
+  assert.equal(plan.steps[0].key,'questions')
+  for (let i=0;i<5;i++) plan = cycle(plan,'quiet').next
+  assert.deepEqual(plan.recent,[[],[],[],[],[]])
+  assert.deepEqual(plan.steps,automatic().steps)
+  assert.throws(()=>cycle(plan,' '))
+})
+test('automatic history validation and module continuation match the builder', async () => {
+  const plan = automatic('terms, tasks and counts')
+  for (const recent of [[['questions']],[['stats']],[['actions','actions']],[['actions','terms']],['terms'],Array(6).fill([])])
+    assert.throws(()=>restore({...plan,recent}))
+  let state = cycle(plan,'TASK: Build').next
+  const saved = restore(JSON.parse(JSON.stringify(state)))
+  const mod = await import('data:text/javascript;base64,'+Buffer.from(emit(saved)).toString('base64'))
+  let resumed
+  for (const text of ['TASK: Edit','TASK: Run','test test','test test','test test']) {
+    const expected = cycle(state,text)
+    const actual = mod.advance(text,resumed)
+    assert.deepEqual(actual.output,expected.output)
+    assert.deepEqual(actual.next,expected.next)
+    state = expected.next
+    resumed = actual.next
+  }
+  assert.deepEqual(mod.framework,saved)
+})
+test('future-blind benchmark reproduces the published counts', () => {
+  const data = require('./experiment.js').experiment()
+  assert.deepEqual(data,require('./experiment.json'))
+  assert.deepEqual(data.allLengthEight,{sequences:6561,inputs:52488,original:17496,automatic:17496,previous:17496})
+  assert.equal(data.repeatedTasks.automatic,6)
+  assert.ok(data.alternating.automatic < data.alternating.original)
+})
